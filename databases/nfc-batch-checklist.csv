@@ -1,0 +1,22 @@
+﻿Batch,Period,Section,Task,Completed
+NFC Batch 68,Jan - Jun,Filtering,Prepare List,Yes
+NFC Batch 68,Jan - Jun,Filtering,Send to NFC,Yes
+NFC Batch 68,Jan - Jun,Billing,Prepare List,Yes
+NFC Batch 68,Jan - Jun,Billing,Send to NFC,Yes
+NFC Batch 68,Jan - Jun,Payment,Data Entry,Yes
+NFC Batch 68,Jan - Jun,Payment,Payment Received,No
+NFC Batch 68,Jan - Jun,Payment,Process Payment,No
+NFC Batch 69,Feb - Jun,Filtering,Prepare List,Yes
+NFC Batch 69,Feb - Jun,Filtering,Send to NFC,Yes
+NFC Batch 69,Feb - Jun,Billing,Prepare List,Yes
+NFC Batch 69,Feb - Jun,Billing,Send to NFC,Yes
+NFC Batch 69,Feb - Jun,Payment,Data Entry,No
+NFC Batch 69,Feb - Jun,Payment,Payment Received,No
+NFC Batch 69,Feb - Jun,Payment,Process Payment,No
+NFC Batch 70,Mar - Jun,Filtering,Prepare List,Yes
+NFC Batch 70,Mar - Jun,Filtering,Send to NFC,No
+NFC Batch 70,Mar - Jun,Billing,Prepare List,No
+NFC Batch 70,Mar - Jun,Billing,Send to NFC,No
+NFC Batch 70,Mar - Jun,Payment,Data Entry,No
+NFC Batch 70,Mar - Jun,Payment,Payment Received,No
+NFC Batch 70,Mar - Jun,Payment,Process Payment,No

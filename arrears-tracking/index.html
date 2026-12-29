@@ -702,12 +702,12 @@
         }));
         stamp.textContent = new Intl.DateTimeFormat('en-SG', { dateStyle: 'full', timeStyle: 'short' }).format(new Date); render(); show(localStorage.getItem(TAB_KEY));
         const repoSyncs = [syncRepoFile({
-            url: '../data/arrears.csv', key: KEY, apply: text => {
+            url: '../databases/arrears-tracking-current.csv', key: KEY, onlyIfMissing: true, apply: text => {
                 const next = arrearsFromCSV(text); if (!next.batches.length) return false;
                 data = next; localStorage.setItem(KEY, JSON.stringify(data)); render(Boolean(arrearsSearch.value.trim() || arrearsStatus !== 'all'));
             }
         }), syncRepoFile({
-            url: '../data/nfc.csv', key: NKEY, apply: text => {
+            url: '../databases/nfc-batch-checklist.csv', key: NKEY, onlyIfMissing: true, apply: text => {
                 const batches = nfcFromCSV(text);
                 nfcData = { batches }; nfcEditMode.clear(); localStorage.setItem(NKEY, JSON.stringify(nfcData)); renderNFC();
             }

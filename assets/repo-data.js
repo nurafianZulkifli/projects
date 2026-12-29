@@ -1,5 +1,6 @@
-window.syncRepoFile = async ({ url, key, binary, apply }) => {
+window.syncRepoFile = async ({ url, key, binary, onlyIfMissing = false, apply }) => {
     try {
+        if (onlyIfMissing && localStorage.getItem(key) !== null) return false;
         const response = await fetch(url, { cache: "no-cache" });
         if (!response.ok) return false;
 

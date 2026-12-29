@@ -4,7 +4,7 @@
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <title>Leave Tracker</title>
+    <title>Leave Tracker | Works By NRFZ</title>
     <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
     <script src="../assets/theme.js"></script>
     <script src="../assets/repo-data.js"></script>
@@ -593,11 +593,11 @@
                 <div class="project-results-tools leave-view-tools" data-results-view="#eventList" data-view-key="leave-dates-view-v1" data-view-default="cards"></div>
                 <div class="sidebody" id="eventList"></div>
             </aside>
-        </main>
+        </div>
         <div id="status" class="status">Upload an Excel workbook to populate the dashboard.</div>
         <div class="foot">Excel format supported: a Summary sheet with AL, OIL and MC allocations, plus monthly sheets
             containing Date, Type and Duration values. Leave data is saved in this browser.</div>
-    </div>
+    </main>
     <dialog class="entry-dialog" id="entryDialog" aria-labelledby="entryDialogTitle">
         <form class="entry-form" id="entryForm">
             <h2 id="entryDialogTitle">Add leave entry</h2>
@@ -629,6 +629,7 @@
         const EMPTY = { source: '', alloc: { AL: null, OIL: null, MC: null }, events: [] };
         let state = loadSaved() || structuredClone(EMPTY); let viewDate = new Date(2026, 7, 1); let selectedFilter = 'ALL';
         const labels = { AL: 'Annual Leave', OIL: 'Off in Lieu', MC: 'Medical Leave' };
+        const statusEl = document.getElementById('status');
         function localISO(d) { return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
         function parseDate(v) {
             if (v instanceof Date && !isNaN(v)) return localISO(v);
@@ -718,8 +719,8 @@
             viewDate = new Date(viewDate.getFullYear(), viewDate.getMonth(), 1);
             selectedFilter = 'ALL';
             leaveFilter.value = selectedFilter;
-            status.className = 'status';
-            status.textContent = `Added ${labels[entry.type]} for ${entry.date}.`;
+            statusEl.className = 'status';
+            statusEl.textContent = `Added ${labels[entry.type]} for ${entry.date}.`;
             entryDialog.close();
             render();
         });
@@ -745,11 +746,11 @@
                 }
 
                 XLSX.writeFile(workbook, 'Leave Tracker.xlsx');
-                status.className = 'status';
-                status.textContent = 'Leave data exported to Leave Tracker.xlsx.';
+                statusEl.className = 'status';
+                statusEl.textContent = 'Leave data exported to Leave Tracker.xlsx.';
             } catch (err) {
-                status.className = 'status warn';
-                status.textContent = 'Could not export the workbook: ' + err.message;
+                statusEl.className = 'status warn';
+                statusEl.textContent = 'Could not export the workbook: ' + err.message;
             }
             fileMenu.open = false;
         });
@@ -769,24 +770,26 @@
                 state = value; save();
                 const first = state.events[0];
                 if (first) { const d = new Date(first.date + 'T00:00:00'); viewDate = new Date(d.getFullYear(), d.getMonth(), 1) }
-                status.className = 'status'; status.textContent = `Restored from ${f.name}: ${state.events.length} dated entries.`;
+                statusEl.className = 'status'; statusEl.textContent = `Restored from ${f.name}: ${state.events.length} dated entries.`;
                 render();
-            } catch (err) { status.className = 'status warn'; status.textContent = 'Could not restore backup: ' + err.message }
+            } catch (err) { statusEl.className = 'status warn'; statusEl.textContent = 'Could not restore backup: ' + err.message }
             finally { e.target.value = ''; fileMenu.open = false }
         });
-        fileInput.addEventListener('change', async e => { let f = e.target.files[0]; if (!f) return; try { let wb = XLSX.read(await f.arrayBuffer(), { cellDates: true }); state = parseWorkbook(wb, f.name); save(); let first = state.events[0]; if (first) { let d = new Date(first.date + 'T00:00:00'); viewDate = new Date(d.getFullYear(), d.getMonth(), 1) } status.className = 'status'; status.textContent = `Updated from ${f.name}: ${state.events.length} dated entries found.`; render() } catch (err) { status.className = 'status warn'; status.textContent = 'Could not read the workbook: ' + err.message } finally { e.target.value = ''; fileMenu.open = false } });
+        fileInput.addEventListener('change', async e => { let f = e.target.files[0]; if (!f) return; try { let wb = XLSX.read(await f.arrayBuffer(), { cellDates: true }); state = parseWorkbook(wb, f.name); save(); let first = state.events[0]; if (first) { let d = new Date(first.date + 'T00:00:00'); viewDate = new Date(d.getFullYear(), d.getMonth(), 1) } statusEl.className = 'status'; statusEl.textContent = `Updated from ${f.name}: ${state.events.length} dated entries found.`; render() } catch (err) { statusEl.className = 'status warn'; statusEl.textContent = 'Could not read the workbook: ' + err.message } finally { e.target.value = ''; fileMenu.open = false } });
         leaveFilter.addEventListener('change', e => { selectedFilter = e.target.value; renderList() });
         leaveSearch.addEventListener('input', renderList);
         leaveSearchBtn.addEventListener('click', renderList);
         prev.onclick = () => { viewDate = new Date(viewDate.getFullYear(), viewDate.getMonth() - 1, 1); renderCalendar() }; next.onclick = () => { viewDate = new Date(viewDate.getFullYear(), viewDate.getMonth() + 1, 1); renderCalendar() };
         for (const ev of ['dragenter', 'dragover']) app.addEventListener(ev, e => { e.preventDefault(); app.classList.add('drop') }); for (const ev of ['dragleave', 'drop']) app.addEventListener(ev, e => { e.preventDefault(); app.classList.remove('drop') }); app.addEventListener('drop', e => { let f = e.dataTransfer.files[0]; if (f) { let dt = new DataTransfer(); dt.items.add(f); fileInput.files = dt.files; fileInput.dispatchEvent(new Event('change')) } });
         render();
+        if (state.events.length) statusEl.textContent = `Loaded saved leave data: ${state.events.length} dated entries.`;
         const repoSync = syncRepoFile({
-            url: '../data/leave.xlsx', key: 'leaveTrackerData', binary: true, apply: buffer => {
+            url: '../databases/Leave%20Tracker.xlsx', key: 'leaveTrackerData', binary: true, onlyIfMissing: true, apply: buffer => {
                 const next = parseWorkbook(XLSX.read(buffer, { cellDates: true }), 'Leave Tracker.xlsx');
                 state = next; localStorage.setItem('leaveTrackerData', JSON.stringify(state));
                 const d = new Date(next.events[0].date + 'T00:00:00'); viewDate = new Date(d.getFullYear(), d.getMonth(), 1);
                 render();
+                statusEl.textContent = `Loaded from Databases: ${state.events.length} dated entries.`;
             }
         });
     </script>
