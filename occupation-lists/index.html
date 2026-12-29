@@ -487,13 +487,15 @@
             }
         }
     </style>
+    <link rel="stylesheet" href="../assets/project-ui.css">
+    <script src="../assets/project-ui.js" defer></script>
 </head>
 
-<body>
+<body data-project-ui="occupation" data-history-key="occupation-search-history-v1">
     <header class="top">
         <div class="top-inner">
-            <div class="brand">
-                <div class="logo">MSD</div>
+            <div class="brand project-brand">
+                <div class="logo project-logo">MSD</div>
                 <div>
                     <h1>Company &amp; Occupation Finder</h1>
                     <p>Find company, occupation and employment guidance</p>
@@ -508,25 +510,25 @@
                 data-view="general">General Occupations</button><button class="tab" data-view="freelancer">Freelancers</button><button class="tab"
                 data-view="guidance">Guidance</button>
         </nav>
+        <section class="project-history" id="projectHistory" aria-label="Recent searches" hidden><strong>Recent searches</strong><div class="project-history-items"></div><button type="button" data-clear-history>Clear</button></section>
         <section id="home" class="view active hero">
             <h1>What are you looking for?</h1>
             <p>Search by company, occupation, company code, union or employment type.</p>
-            <div class="search"><span class="mag">⌕</span><input id="mainSearch" autocomplete="off"
-                    placeholder="Search occupation, company, code or union…" disabled><button class="clear" id="clear"
-                    aria-label="Clear">×</button></div>
+            <div class="project-search-dock" data-history-input="#mainSearch" data-history-label="Search" data-history-scope="home" data-history-tab="home"><div class="project-search-row"><div class="project-search-field"><input id="mainSearch" autocomplete="off" aria-label="Search occupations and companies" placeholder="Search occupation, company, code or union…" disabled><button class="clear" id="clear" type="button" aria-label="Clear">×</button></div><button class="btn" id="occupationSearchBtn" type="button" data-search-action disabled>Search</button><div class="project-search-filter" role="group" aria-label="Occupation filter"><button class="active" type="button" data-occupation-filter="all" aria-pressed="true">All</button><button type="button" data-occupation-filter="general" aria-pressed="false">General</button><button type="button" data-occupation-filter="freelancer" aria-pressed="false">Freelancers</button><button type="button" data-occupation-filter="guidance" aria-pressed="false">Guidance</button></div></div></div>
             <div class="hint">Search the workbook’s occupation, company, union and guidance entries.</div>
+            <div class="project-results-tools" data-results-view="#results" data-view-key="occupation-results-view-v1" data-view-default="cards"></div>
             <div id="results" class="results"></div>
         </section>
         <section id="general" class="view">
             <h2 class="title">General Occupation List</h2>
-            <p class="sub">Occupation-to-company and union mappings from the General sheet.</p><input class="filter"
-                data-target="generalCards" placeholder="Filter this list…">
+            <p class="sub">Occupation-to-company and union mappings from the General sheet.</p><div class="project-search-dock" data-history-input="#generalFilter" data-history-label="General" data-history-scope="general" data-history-tab="general"><div class="project-search-row"><div class="project-search-field"><input class="filter" id="generalFilter" data-target="generalCards" aria-label="Filter general occupations" placeholder="Filter this list…"></div></div></div>
+            <div class="project-results-tools" data-results-view="#generalCards" data-view-key="occupation-results-view-v1" data-view-default="cards"></div>
             <div class="results" id="generalCards"><div class="empty">Loading workbook data…</div></div>
         </section>
         <section id="freelancer" class="view">
             <h2 class="title">Freelancer List</h2>
-            <p class="sub">Occupation group, union, company code and employment type from the FSEU sheet.</p><input class="filter"
-                data-target="freelancerCards" placeholder="Filter this list…">
+            <p class="sub">Occupation group, union, company code and employment type from the FSEU sheet.</p><div class="project-search-dock" data-history-input="#freelancerFilter" data-history-label="Freelancers" data-history-scope="freelancer" data-history-tab="freelancer"><div class="project-search-row"><div class="project-search-field"><input class="filter" id="freelancerFilter" data-target="freelancerCards" aria-label="Filter freelancers" placeholder="Filter this list…"></div></div></div>
+            <div class="project-results-tools" data-results-view="#freelancerCards" data-view-key="occupation-results-view-v1" data-view-default="cards"></div>
             <div class="results" id="freelancerCards"><div class="empty">Loading workbook data…</div></div>
         </section>
         <section id="guidance" class="view">
@@ -539,6 +541,7 @@
         const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
         const clean = value => String(value ?? '').replace(/\s+/g, ' ').trim();
         let records = [];
+        let occupationFilter = 'all';
 
         function rowsFor(sheet) {
             const rows = XLSX.utils.sheet_to_json(sheet, { header: 1, raw: false, defval: '' });
@@ -564,13 +567,17 @@
         }
 
         function renderResultCard(record) {
-            return `<article class="result"><div class="result-type">${esc(record.type)}</div><h3>${esc(record.title)}</h3><div class="result-fields">${record.fields.filter(field => field[1]).map(field => `<div class="result-field"><span>${esc(field[0])}</span><strong>${esc(field[1])}</strong></div>`).join('')}</div></article>`;
+            return `<article class="result occupation-card" data-filter-text="${esc(`${record.title} ${record.type} ${record.fields.flat().join(' ')}`.toLowerCase())}"><div class="result-type">${esc(record.type)}</div><h3>${esc(record.title)}</h3><div class="result-fields">${record.fields.filter(field => field[1]).map(field => `<div class="result-field"><span>${esc(field[0])}</span><strong>${esc(field[1])}</strong></div>`).join('')}</div></article>`;
+        }
+
+        function renderRecords(data, emptyMessage) {
+            if (!data.length) return `<div class="empty">${esc(emptyMessage)}</div>`;
+            const field = (record, label) => record.fields.find(item => item[0].toLowerCase() === label)?.[1] || '';
+            return data.map(renderResultCard).join('') + `<div class="occupation-list"><table><thead><tr><th>Type</th><th>Occupation / Entry</th><th>Union</th><th>Company</th><th>Company code</th><th>Employment type</th><th>Category</th></tr></thead><tbody>${data.map(record => `<tr data-filter-text="${esc(`${record.title} ${record.type} ${record.fields.flat().join(' ')}`.toLowerCase())}"><td>${esc(record.type)}</td><td><strong>${esc(record.title)}</strong></td><td>${esc(field(record, 'union'))}</td><td>${esc(field(record, 'company'))}</td><td>${esc(field(record, 'company code'))}</td><td>${esc(field(record, 'employment type'))}</td><td>${esc(field(record, 'category'))}</td></tr>`).join('')}</tbody></table></div>`;
         }
 
         function renderRecordList(id, data) {
-            document.getElementById(id).innerHTML = data.length
-                ? data.map(renderResultCard).join('')
-                : '<div class="empty">No entries found in the workbook.</div>';
+            document.getElementById(id).innerHTML = renderRecords(data, 'No entries found in the workbook.');
         }
 
         function workbookNotes(sheet, title, isTableRow) {
@@ -705,6 +712,7 @@
                 ...guidance.map(note => ({ type: `${note.title} Guidance`, title: note.text, fields: [['Category', note.title]] }))
             ];
             document.querySelector('#mainSearch').disabled = false;
+            document.querySelector('#occupationSearchBtn').disabled = false;
         }
 
         function search() {
@@ -715,14 +723,23 @@
                 return;
             }
             const hits = records.filter(record =>
-                `${record.title} ${record.type} ${record.fields.flat().join(' ')}`.toLowerCase().includes(query)
+                (occupationFilter === 'all' || (occupationFilter === 'general' && record.type === 'General Occupation') || (occupationFilter === 'freelancer' && record.type === 'Freelancer') || (occupationFilter === 'guidance' && record.type.endsWith('Guidance')))
+                && `${record.title} ${record.type} ${record.fields.flat().join(' ')}`.toLowerCase().includes(query)
             ).slice(0, 25);
-            output.innerHTML = hits.length
-                ? hits.map(renderResultCard).join('')
-                : '<div class="empty">No matching records found.</div>';
+            output.innerHTML = renderRecords(hits, 'No matching records found.');
         }
 
         document.querySelector('#mainSearch').addEventListener('input', search);
+        document.querySelector('#occupationSearchBtn').addEventListener('click', search);
+        document.querySelectorAll('[data-occupation-filter]').forEach(button => button.addEventListener('click', () => {
+            occupationFilter = button.dataset.occupationFilter;
+            document.querySelectorAll('[data-occupation-filter]').forEach(item => {
+                const active = item === button;
+                item.classList.toggle('active', active);
+                item.setAttribute('aria-pressed', String(active));
+            });
+            search();
+        }));
         document.querySelector('#clear').onclick = () => {
             const input = document.querySelector('#mainSearch');
             input.value = '';
@@ -737,8 +754,8 @@
         });
         document.querySelectorAll('.filter').forEach(filter => filter.addEventListener('input', () => {
             const query = filter.value.toLowerCase();
-            document.querySelectorAll(`#${filter.dataset.target} .result`).forEach(card => {
-                card.style.display = card.innerText.toLowerCase().includes(query) ? '' : 'none';
+            document.querySelectorAll(`#${filter.dataset.target} .occupation-card, #${filter.dataset.target} .occupation-list tbody tr`).forEach(item => {
+                item.style.display = item.dataset.filterText.includes(query) ? '' : 'none';
             });
         }));
 

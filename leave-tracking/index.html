@@ -525,13 +525,15 @@
             }
         }
     </style>
+    <link rel="stylesheet" href="../assets/project-ui.css">
+    <script src="../assets/project-ui.js" defer></script>
 </head>
 
-<body>
+<body data-project-ui="leave" data-history-key="leave-search-history-v1">
     <header class="page-header">
         <div class="top">
-            <div class="brand">
-                <div class="logo">✓</div>
+            <div class="brand project-brand">
+                <div class="logo project-logo">✓</div>
                 <div>
                     <h1>Leave Tracker</h1>
                     <p>Upload your latest Excel file and the dashboard updates instantly.</p>
@@ -558,7 +560,9 @@
                 </div>
         </div>
     </header>
-    <div class="shell" id="app">
+    <main class="shell" id="app">
+        <section class="project-history" id="projectHistory" aria-label="Recent searches" hidden><strong>Recent searches</strong><div class="project-history-items"></div><button type="button" data-clear-history>Clear</button></section>
+        <div class="project-search-dock" data-history-input="#leaveSearch" data-history-label="Leave" data-history-scope="leave"><div class="project-search-row"><div class="project-search-field"><input id="leaveSearch" type="search" aria-label="Search applied leave dates" placeholder="Search date, leave type or duration"></div><button class="btn primary" id="leaveSearchBtn" type="button" data-search-action>Search</button><div class="project-search-filter"><select id="leaveFilter" aria-label="Filter applied dates by leave type"><option value="ALL">All leave types</option><option value="AL">Annual Leave</option><option value="OIL">Off in Lieu</option><option value="MC">Medical Leave</option></select></div></div></div>
         <div class="cards" id="cards"></div>
         <div class="layout">
             <section class="panel">
@@ -584,16 +588,12 @@
                 <div class="sidehead">
                     <div>
                         <h2>Applied dates</h2><span id="eventCount" class="sub"></span>
-                    </div><select id="leaveFilter" aria-label="Filter applied dates by leave type">
-                        <option value="ALL">All leave types</option>
-                        <option value="AL">Annual Leave</option>
-                        <option value="OIL">Off in Lieu</option>
-                        <option value="MC">Medical Leave</option>
-                    </select>
+                    </div>
                 </div>
+                <div class="project-results-tools leave-view-tools" data-results-view="#eventList" data-view-key="leave-dates-view-v1" data-view-default="cards"></div>
                 <div class="sidebody" id="eventList"></div>
             </aside>
-        </div>
+        </main>
         <div id="status" class="status">Upload an Excel workbook to populate the dashboard.</div>
         <div class="foot">Excel format supported: a Summary sheet with AL, OIL and MC allocations, plus monthly sheets
             containing Date, Type and Duration values. Leave data is saved in this browser.</div>
@@ -670,7 +670,22 @@
             monthTitle.textContent = viewDate.toLocaleDateString('en-SG', { month: 'long', year: 'numeric' }); let y = viewDate.getFullYear(), m = viewDate.getMonth(); let first = new Date(y, m, 1), offset = (first.getDay() + 6) % 7, start = new Date(y, m, 1 - offset); let html = '';
             for (let i = 0; i < 42; i++) { let d = new Date(start); d.setDate(start.getDate() + i); let iso = localISO(d), es = state.events.filter(e => e.date === iso), today = iso === localISO(new Date()); html += `<div class="day ${d.getMonth() !== m ? 'other' : ''} ${today ? 'today' : ''}"><div class="num">${d.getDate()}</div>${es.map(e => `<div class="tag ${e.type} ${Number(e.duration) === 0.5 ? 'half-day' : ''}">${e.type} · ${fmt(e.duration)}d</div>`).join('')}</div>` } calendarGrid.innerHTML = html;
         }
-        function renderList() { let ev = [...state.events].filter(e => selectedFilter === 'ALL' || e.type === selectedFilter).sort((a, b) => b.date.localeCompare(a.date)); eventCount.textContent = `${ev.length} ${selectedFilter === 'ALL' ? 'entries' : selectedFilter + ' entries'}`; eventList.innerHTML = ev.length ? ev.map(e => { let d = new Date(e.date + 'T00:00:00'), color = Number(e.duration) === 0.5 ? '#f4a524' : e.type === 'AL' ? '#2563eb' : e.type === 'OIL' ? '#14b86a' : '#ef5b5b'; return `<div class="event"><div class="datebox"><b>${d.getDate()}</b><span>${d.toLocaleDateString('en-SG', { month: 'short' })}</span></div><div><div class="eventtitle"><span class="dot" style="background:${color}"></span>${labels[e.type]}</div><div class="meta">${d.toLocaleDateString('en-SG', { weekday: 'short', year: 'numeric' })} · ${fmt(e.duration)} day${e.duration === 1 ? '' : 's'}</div></div></div>` }).join('') : '<div class="empty">No leave dates found.</div>' }
+        function renderList() {
+            const query = leaveSearch.value.trim().toLowerCase();
+            const ev = [...state.events].filter(e => {
+                const date = new Date(e.date + 'T00:00:00');
+                const terms = [e.date, e.type, labels[e.type], fmt(e.duration), date.toLocaleDateString('en-SG', { day: 'numeric', month: 'short', year: 'numeric' }), date.toLocaleDateString('en-SG', { weekday: 'long', month: 'long', year: 'numeric' })].join(' ').toLowerCase();
+                return (selectedFilter === 'ALL' || e.type === selectedFilter) && (!query || terms.includes(query));
+            }).sort((a, b) => b.date.localeCompare(a.date));
+            eventCount.textContent = `${ev.length} ${selectedFilter === 'ALL' ? 'entries' : selectedFilter + ' entries'}`;
+            if (!ev.length) { eventList.innerHTML = '<div class="empty">No leave dates found.</div>'; return }
+            const cards = ev.map(e => {
+                const d = new Date(e.date + 'T00:00:00'), color = Number(e.duration) === 0.5 ? '#f4a524' : e.type === 'AL' ? '#2563eb' : e.type === 'OIL' ? '#14b86a' : '#ef5b5b';
+                return `<div class="event"><div class="datebox"><b>${d.getDate()}</b><span>${d.toLocaleDateString('en-SG', { month: 'short' })}</span></div><div><div class="eventtitle"><span class="dot" style="background:${color}"></span>${labels[e.type]}</div><div class="meta">${d.toLocaleDateString('en-SG', { weekday: 'short', year: 'numeric' })} · ${fmt(e.duration)} day${e.duration === 1 ? '' : 's'}</div></div></div>`;
+            }).join('');
+            const rows = ev.map(e => `<tr><td>${e.date}</td><td><strong>${labels[e.type]}</strong></td><td>${fmt(e.duration)} day${e.duration === 1 ? '' : 's'}</td></tr>`).join('');
+            eventList.innerHTML = `<div class="project-card-view">${cards}</div><div class="project-list-view"><table><thead><tr><th>Date</th><th>Leave type</th><th>Duration</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+        }
         function render() { renderCards(); renderCalendar(); renderList() }
         function save() { localStorage.setItem('leaveTrackerData', JSON.stringify(state)) } function loadSaved() { try { return JSON.parse(localStorage.getItem('leaveTrackerData')) } catch { return null } }
         const addEntryBtn = document.getElementById('addEntryBtn');
@@ -761,6 +776,8 @@
         });
         fileInput.addEventListener('change', async e => { let f = e.target.files[0]; if (!f) return; try { let wb = XLSX.read(await f.arrayBuffer(), { cellDates: true }); state = parseWorkbook(wb, f.name); save(); let first = state.events[0]; if (first) { let d = new Date(first.date + 'T00:00:00'); viewDate = new Date(d.getFullYear(), d.getMonth(), 1) } status.className = 'status'; status.textContent = `Updated from ${f.name}: ${state.events.length} dated entries found.`; render() } catch (err) { status.className = 'status warn'; status.textContent = 'Could not read the workbook: ' + err.message } finally { e.target.value = ''; fileMenu.open = false } });
         leaveFilter.addEventListener('change', e => { selectedFilter = e.target.value; renderList() });
+        leaveSearch.addEventListener('input', renderList);
+        leaveSearchBtn.addEventListener('click', renderList);
         prev.onclick = () => { viewDate = new Date(viewDate.getFullYear(), viewDate.getMonth() - 1, 1); renderCalendar() }; next.onclick = () => { viewDate = new Date(viewDate.getFullYear(), viewDate.getMonth() + 1, 1); renderCalendar() };
         for (const ev of ['dragenter', 'dragover']) app.addEventListener(ev, e => { e.preventDefault(); app.classList.add('drop') }); for (const ev of ['dragleave', 'drop']) app.addEventListener(ev, e => { e.preventDefault(); app.classList.remove('drop') }); app.addEventListener('drop', e => { let f = e.dataTransfer.files[0]; if (f) { let dt = new DataTransfer(); dt.items.add(f); fileInput.files = dt.files; fileInput.dispatchEvent(new Event('change')) } });
         render();

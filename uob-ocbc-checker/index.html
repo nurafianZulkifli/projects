@@ -372,12 +372,14 @@
             }
         }
     </style>
+    <link rel="stylesheet" href="../assets/project-ui.css">
+    <script src="../assets/project-ui.js" defer></script>
 </head>
 
-<body>
+<body data-project-ui="bank" data-history-key="bank-search-history-v1">
     <header>
         <div class="top">
-            <h1>UOB-OCBC Branch Checker</h1>
+            <div class="project-brand"><div class="project-logo">BANK</div><div><h1>UOB-OCBC Branch Checker</h1><p>Find bank branches and manage account prefixes.</p></div></div>
             <div class="actions"></div>
         </div>
     </header>
@@ -389,14 +391,16 @@
         </div>
     </nav>
     <main>
+        <section class="project-history" id="projectHistory" aria-label="Recent searches" hidden><strong>Recent searches</strong><div class="project-history-items"></div><button type="button" data-clear-history>Clear</button></section>
         <section id="uob" class="panel active">
             <div class="card">
                 <h2>UOB account lookup</h2>
                 <p class="hint">United Overseas Bank (7375). Enter the first 3 digits to begin.</p>
-                <div class="field"><label for="uobInput">Account number</label><input id="uobInput" inputmode="numeric"
-                        placeholder="e.g. 465"></div><button class="btn" onclick="lookupBank('uob')">Find
-                    branch</button>
-                <div id="uobResult" class="result">The Branch Code will appear here.</div>
+                <div class="project-search-dock" data-history-input="#uobInput" data-history-label="UOB" data-history-scope="uob" data-history-tab="uob">
+                    <div class="project-search-row"><div class="project-search-field"><input id="uobInput" inputmode="numeric" aria-label="UOB account number" placeholder="Search a UOB account number, e.g. 465"></div><button class="btn" type="button" data-search-action onclick="lookupBank('uob')">Find branch</button><div class="project-search-filter" role="group" aria-label="Bank"><button class="active" type="button" data-project-tab="uob" aria-pressed="true">UOB</button><button type="button" data-project-tab="ocbc" aria-pressed="false">OCBC</button></div></div>
+                </div>
+                <div class="project-results-tools" data-results-view="#uobResult" data-view-key="bank-checker-view-v1" data-view-default="cards"></div>
+                <div id="uobResult" class="result bank-result">The Branch Code will appear here.</div>
                 <div class="notice"><strong>Special case:</strong> For 301, use 3011 for Coleman or 3013 for Main.</div>
             </div>
         </section>
@@ -405,10 +409,11 @@
                 <h2>OCBC account lookup</h2>
                 <p class="hint">Oversea-Chinese Banking Corporation (7339). For a 7 or 9 digit account, the branch code
                     is the first 3 digits.</p>
-                <div class="field"><label for="ocbcInput">Account number</label><input id="ocbcInput"
-                        inputmode="numeric" placeholder="e.g. 557 or full account number"></div><button class="btn"
-                    onclick="lookupBank('ocbc')">Find branch</button>
-                <div id="ocbcResult" class="result">Enter an account number to begin.</div>
+                <div class="project-search-dock" data-history-input="#ocbcInput" data-history-label="OCBC" data-history-scope="ocbc" data-history-tab="ocbc">
+                    <div class="project-search-row"><div class="project-search-field"><input id="ocbcInput" inputmode="numeric" aria-label="OCBC account number" placeholder="Search an OCBC account number, e.g. 557"></div><button class="btn" type="button" data-search-action onclick="lookupBank('ocbc')">Find branch</button><div class="project-search-filter" role="group" aria-label="Bank"><button type="button" data-project-tab="uob" aria-pressed="false">UOB</button><button class="active" type="button" data-project-tab="ocbc" aria-pressed="true">OCBC</button></div></div>
+                </div>
+                <div class="project-results-tools" data-results-view="#ocbcResult" data-view-key="bank-checker-view-v1" data-view-default="cards"></div>
+                <div id="ocbcResult" class="result bank-result">Enter an account number to begin.</div>
             </div>
         </section>
         <section id="membership" class="panel">
@@ -427,19 +432,18 @@
             <div class="card">
                 <h2>UOB / OCBC full list manager</h2>
                 <p class="hint">Add, edit or remove branches. Changes are saved automatically in this browser.</p>
+                <div class="project-search-dock" data-history-input="#manageFilter" data-history-label="List" data-history-scope="manage" data-history-tab="manage"><div class="project-search-row"><div class="project-search-field"><input id="manageFilter" aria-label="Filter bank branches" placeholder="Filter account, branch or code" oninput="renderManager()"></div></div></div>
                 <div class="actions"><select id="manageBank" onchange="renderManager()">
                         <option value="uob">UOB</option>
                         <option value="ocbc">OCBC</option>
-                    </select><input id="manageFilter" placeholder="Filter account, branch or code"
-                        oninput="renderManager()"
-                        style="min-width:250px;padding:10px;border:1px solid var(--line);border-radius:9px"><button
-                        class="btn" onclick="addBranch()">+ Add branch</button><button class="btn secondary"
+                    </select><button class="btn" onclick="addBranch()">+ Add branch</button><button class="btn secondary"
                         onclick="exportData()">Export backup</button><label class="btn secondary"
                         style="cursor:pointer">Import backup<input type="file" accept="application/json"
                             onchange="importData(event)" hidden></label><button class="btn danger"
                         onclick="resetBankList()">Reset selected list</button></div>
                 <div id="managerCount" class="count"></div>
-                <div class="table-wrap">
+                <div class="project-results-tools" data-results-view="#managerResults" data-view-key="bank-manager-view-v1" data-view-default="list"></div>
+                <div class="table-wrap project-table" id="managerResults">
                     <table>
                         <thead>
                             <tr>
@@ -465,10 +469,17 @@
         function fmtCode(v) { return String(v ?? '').padStart(3, '0') }
 
         function keyFor(bank, v) { let d = cleanDigits(v); if (bank === 'uob' && d.startsWith('3011')) return '3011'; if (bank === 'uob' && d.startsWith('3013')) return '3013'; return d.slice(0, 3) }
-        function lookupBank(bank) { const inp = document.getElementById(bank + 'Input'), box = document.getElementById(bank + 'Result'), key = keyFor(bank, inp.value); if (!key) { box.className = 'result error'; box.innerHTML = 'Please enter an account number.'; return } const hit = data[bank].find(x => String(x.account) === key); if (!hit) { box.className = 'result error'; box.innerHTML = '<strong>Branch code not found</strong><br><span class="hint">No match for prefix ' + esc(key) + '. You can add it in the Full List manager.</span>'; return } box.className = 'result'; box.innerHTML = '<div class="big">' + esc(hit.branch) + '</div><div class="meta"><div class="pill"><span>Account prefix</span><strong>' + esc(hit.account) + '</strong></div><div class="branch-code-highlight"><span>Branch Code</span><strong>' + esc(fmtCode(hit.code)) + '</strong></div></div>' }
+        function lookupBank(bank) {
+            const inp = document.getElementById(bank + 'Input'), box = document.getElementById(bank + 'Result'), key = keyFor(bank, inp.value);
+            if (!key) { box.className = 'result error bank-result'; box.innerHTML = 'Please enter an account number.'; return }
+            const hit = data[bank].find(x => String(x.account) === key);
+            if (!hit) { box.className = 'result error bank-result'; box.innerHTML = '<strong>Branch code not found</strong><br><span class="hint">No match for prefix ' + esc(key) + '. You can add it in the Full List manager.</span>'; return }
+            box.className = 'result bank-result';
+            box.innerHTML = '<div class="project-card-view"><div class="big">' + esc(hit.branch) + '</div><div class="meta"><div class="pill"><span>Account prefix</span><strong>' + esc(hit.account) + '</strong></div><div class="branch-code-highlight"><span>Branch Code</span><strong>' + esc(fmtCode(hit.code)) + '</strong></div></div></div><div class="project-list-view"><table><thead><tr><th>Account prefix</th><th>Bank branch</th><th>Branch code</th></tr></thead><tbody><tr><td>' + esc(hit.account) + '</td><td><strong>' + esc(hit.branch) + '</strong></td><td><strong>' + esc(fmtCode(hit.code)) + '</strong></td></tr></tbody></table></div>';
+        }
         const months = Object.keys(DEFAULT_DATA.monthly); function initMonths() { for (const id of ['fromMonth', 'toMonth']) document.getElementById(id).innerHTML = months.map(m => '<option>' + m + '</option>').join(''); document.getElementById('fromMonth').value = 'Nov'; document.getElementById('toMonth').value = 'Dec' }
         function calcMembership() { const a = months.indexOf(document.getElementById('fromMonth').value), b = months.indexOf(document.getElementById('toMonth').value), box = document.getElementById('memberResult'); if (a > b) { box.className = 'result error'; box.innerHTML = '<strong>End month must be the same as or later than start month.</strong>'; return } let total = 0; for (let i = a; i <= b; i++)total += Number(data.monthly[months[i]] || 0); box.className = 'result'; box.innerHTML = '<div class="big">$' + total.toFixed(2) + '</div><div class="meta"><div class="pill"><span>Period</span><strong>' + (b - a + 1) + ' month' + (b - a ? 's' : '') + '</strong></div><div class="pill"><span>Range</span><strong>' + months[a] + ' to ' + months[b] + '</strong></div></div>' }
-        function renderManager() { const bank = document.getElementById('manageBank').value, q = document.getElementById('manageFilter').value.trim().toLowerCase(); const hits = data[bank].map((x, i) => ({ ...x, _i: i })).filter(x => !q || x.account.toLowerCase().includes(q) || x.branch.toLowerCase().includes(q) || x.code.toLowerCase().includes(q)); document.getElementById('managerCount').textContent = hits.length + ' of ' + data[bank].length + ' records'; document.getElementById('managerBody').innerHTML = hits.map(x => '<tr><td><input value="' + esc(x.account) + '" onchange="editBranch(' + x._i + ',\'account\',this.value)"></td><td><input value="' + esc(x.branch) + '" onchange="editBranch(' + x._i + ',\'branch\',this.value)"></td><td><input value="' + esc(fmtCode(x.code)) + '" onchange="editBranch(' + x._i + ',\'code\',this.value)"></td><td><button class="btn danger small" onclick="removeBranch(' + x._i + ')">Remove</button></td></tr>').join('') }
+        function renderManager() { const bank = document.getElementById('manageBank').value, q = document.getElementById('manageFilter').value.trim().toLowerCase(); const hits = data[bank].map((x, i) => ({ ...x, _i: i })).filter(x => !q || x.account.toLowerCase().includes(q) || x.branch.toLowerCase().includes(q) || x.code.toLowerCase().includes(q)); document.getElementById('managerCount').textContent = hits.length + ' of ' + data[bank].length + ' records'; document.getElementById('managerBody').innerHTML = hits.map(x => '<tr><td data-label="Account prefix"><input aria-label="Account prefix" value="' + esc(x.account) + '" onchange="editBranch(' + x._i + ',\'account\',this.value)"></td><td data-label="Bank branch"><input aria-label="Bank branch" value="' + esc(x.branch) + '" onchange="editBranch(' + x._i + ',\'branch\',this.value)"></td><td data-label="Branch code"><input aria-label="Branch code" value="' + esc(fmtCode(x.code)) + '" onchange="editBranch(' + x._i + ',\'code\',this.value)"></td><td data-label="Action"><button class="btn danger small" onclick="removeBranch(' + x._i + ')">Remove</button></td></tr>').join('') }
         function addBranch() { const bank = document.getElementById('manageBank').value; data[bank].unshift({ account: '', branch: 'New branch', code: '' }); save(bank); document.getElementById('manageFilter').value = ''; renderManager(); toast('Branch row added. Edit the fields to complete it.') }
         function editBranch(i, k, v) { const bank = document.getElementById('manageBank').value; data[bank][i][k] = v.trim(); save(bank); toast('Change saved') }
         function removeBranch(i) { const bank = document.getElementById('manageBank').value; data[bank].splice(i, 1); save(bank); renderManager(); toast('Branch removed') }

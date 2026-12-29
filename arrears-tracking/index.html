@@ -145,6 +145,18 @@
             color: var(--blue)
         }
 
+        #batchnav .batchbtn.match {
+            border-color: var(--blue);
+            color: var(--navy);
+            background: var(--pale);
+            font-weight: 800;
+            box-shadow: 0 0 0 2px rgba(23, 105, 170, .2)
+        }
+
+        #batchnav .batchbtn.no-match {
+            opacity: .65
+        }
+
         .head {
             display: flex;
             justify-content: space-between;
@@ -377,14 +389,16 @@
             }
         }
     </style>
-    <script src="./assets/theme.js"></script>
+    <link rel="stylesheet" href="../assets/project-ui.css">
+    <script src="../assets/project-ui.js" defer></script>
 </head>
 
-<body>
+<body data-project-ui="arrears" data-history-key="arrears-search-history-v1">
     <header>
         <div class="top">
-            <div>
+            <div class="project-brand"><div class="project-logo">AR</div><div>
                 <h1>Arrears Tracking</h1><small id="stamp"></small>
+            </div>
             </div>
             <div class="actions">
                 <div class="actions" id="arrearsFileActions">
@@ -403,13 +417,17 @@
     </header>
     <nav class="tabs" aria-label="Tracker views">
         <div class="tabs-inner">
-            <button id="tabA" class="tab active" onclick="show('arrears')">Arrears Tracking</button>
-            <button id="tabN" class="tab" onclick="show('nfc')">NFC Batch Overview</button>
+            <button id="tabA" class="tab active" data-tab="arrears" onclick="show('arrears')">Arrears Tracking</button>
+            <button id="tabN" class="tab" data-tab="nfc" onclick="show('nfc')">NFC Batch Overview</button>
         </div>
     </nav>
+    <main class="tracker-main">
+    <section class="project-history" id="projectHistory" aria-label="Recent searches" hidden><strong>Recent searches</strong><div class="project-history-items"></div><button type="button" data-clear-history>Clear</button></section>
     <section id="arrears" class="view">
+        <div class="project-search-dock" data-history-input="#arrearsSearch" data-history-label="Arrears" data-history-scope="arrears" data-history-tab="arrears"><div class="project-search-row"><div class="project-search-field"><input id="arrearsSearch" type="search" aria-label="Search arrears" placeholder="Search exchange ID, name or remarks"></div><div class="project-search-filter" role="group" aria-label="Arrears status"><button type="button" class="active" data-arrears-filter="all" aria-pressed="true">All</button><button type="button" data-arrears-filter="outstanding" aria-pressed="false">Outstanding</button><button type="button" data-arrears-filter="paid" aria-pressed="false">Paid</button></div></div></div>
         <div id="batchnav" class="batchnav"></div>
-        <div id="arrearsBody"></div>
+        <div class="project-results-tools" data-results-view="#arrearsResults" data-view-key="arrears-records-view-v1" data-view-default="cards"></div>
+        <div id="arrearsResults"><div id="arrearsBody"></div></div>
     </section>
     <section id="nfc" class="view" hidden>
         <div class="head">
@@ -418,8 +436,9 @@
             </div>
         </div>
         <p class="edit-hint">Double-click a batch card to show its add and edit controls.</p>
-        <div id="nfcGrid" class="nfc-grid"></div>
+        <div id="nfcGrid" class="nfc-grid" data-layout="cards"></div>
     </section>
+    </main>
     <div id="recordModal" class="modal">
         <div class="dialog">
             <h3>Add / Edit record</h3><input id="editIdx" type="hidden">
@@ -471,9 +490,55 @@
         const KEY = 'arrearsTrackingDataV2', NKEY = 'nfcOverviewDataV2', TAB_KEY = 'arrearsTrackingActiveTab';
         let data = JSON.parse(localStorage.getItem(KEY) || '{"activeId":null,"batches":[]}');
         let nfcData = JSON.parse(localStorage.getItem(NKEY) || '{"batches":[]}');
+        let arrearsStatus = 'all', searchPreviousBatch = null;
         const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); const save = () => { localStorage.setItem(KEY, JSON.stringify(data)) }; const batch = () => data.batches.find(x => x.id === data.activeId) || data.batches[0];
         function show(v) { if (v !== 'nfc' && v !== 'arrears') v = 'arrears'; localStorage.setItem(TAB_KEY, v); arrears.hidden = v !== 'arrears'; nfc.hidden = v !== 'nfc'; arrearsFileActions.hidden = v !== 'arrears'; nfcFileActions.hidden = v !== 'nfc'; addContextAction.hidden = v === 'nfc'; addContextAction.textContent = '+ Add record'; addContextAction.onclick = recordDlg; tabA.classList.toggle('active', v === 'arrears'); tabN.classList.toggle('active', v === 'nfc'); if (v === 'nfc') renderNFC() }
-        function render() { let b = batch(); batchnav.innerHTML = data.batches.map(x => `<button class="batchbtn ${x === b ? 'active' : ''}" onclick="data.activeId='${x.id}';save();render()">${esc(x.name)} (${x.records.length})</button>`).join(''); if (!b) { arrearsBody.innerHTML = '<div class="empty"><h2>No data loaded</h2><p>Import a CSV file to begin.</p></div>'; return } let paid = b.records.filter(x => x.paid).length; arrearsBody.innerHTML = `<div class="head"><div><h2>${esc(b.name)}</h2><a class="source" href="${esc(b.sourceUrl)}" target="_blank">${esc(b.sourceLabel)}</a></div></div><div class="summary">Total: ${b.records.length} | Paid: ${paid} | Outstanding: ${b.records.length - paid}</div><div class="tablewrap"><table><thead><tr><th>Exchange ID</th><th>Name</th><th>Remarks</th><th>Arrears Paid</th><th>Actions</th></tr></thead><tbody>${b.records.map((r, i) => `<tr><td>${esc(r.exchangeId)}</td><td>${esc(r.name)}</td><td class="${r.paid ? 'paid' : ''}">${esc(r.remarks)}</td><td><label><input type="checkbox" ${r.paid ? 'checked' : ''} onchange="togglePaid(${i},this.checked)"> ${r.paid ? 'Paid' : 'Outstanding'}</label></td><td><button onclick="recordDlg(${i})">Edit</button> <button onclick="del(${i})">Delete</button></td></tr>`).join('')}</tbody></table></div>` }
+        function matchesArrears(record, query) {
+            return (arrearsStatus === 'all' || (arrearsStatus === 'paid' ? record.paid : !record.paid))
+                && (!query || [record.exchangeId, record.name, record.remarks].some(value => String(value || '').toLowerCase().includes(query)));
+        }
+        function selectBatch(id) {
+            searchPreviousBatch = null;
+            data.activeId = id;
+            save();
+            render();
+        }
+        function searchArrears() {
+            const query = arrearsSearch.value.trim().toLowerCase();
+            if (query || arrearsStatus !== 'all') {
+                if (searchPreviousBatch === null) searchPreviousBatch = batch()?.id || null;
+            } else if (searchPreviousBatch !== null) {
+                if (data.batches.some(item => item.id === searchPreviousBatch)) data.activeId = searchPreviousBatch;
+                searchPreviousBatch = null;
+            }
+            render(true);
+        }
+        function render(autoSelect = false) {
+            const b = batch(), query = arrearsSearch.value.trim().toLowerCase();
+            const filtering = Boolean(query || arrearsStatus !== 'all');
+            const counts = new Map(data.batches.map(item => [item.id, filtering ? item.records.filter(record => matchesArrears(record, query)).length : item.records.length]));
+            let autoMatch = null;
+            if (autoSelect && filtering && !counts.get(b?.id)) {
+                autoMatch = data.batches.find(item => counts.get(item.id));
+                if (autoMatch) data.activeId = autoMatch.id;
+            }
+            const selected = batch();
+            batchnav.innerHTML = data.batches.map(x => `<button class="batchbtn ${x === selected ? 'active' : ''} ${filtering ? counts.get(x.id) ? 'match' : 'no-match' : ''}" type="button" aria-pressed="${x === selected}" onclick="selectBatch('${x.id}')">${esc(x.name)} <strong>(${counts.get(x.id)})</strong></button>`).join('');
+            if (autoMatch) {
+                const button = batchnav.querySelector('.active');
+                const buttonRect = button.getBoundingClientRect(), navRect = batchnav.getBoundingClientRect();
+                if (buttonRect.left < navRect.left) batchnav.scrollLeft += buttonRect.left - navRect.left;
+                else if (buttonRect.right > navRect.right) batchnav.scrollLeft += buttonRect.right - navRect.right;
+            }
+            if (!selected) { arrearsBody.innerHTML = '<div class="empty"><h2>No data loaded</h2><p>Import a CSV file to begin.</p></div>'; return }
+            const paid = selected.records.filter(x => x.paid).length;
+            const records = selected.records.map((record, index) => ({ record, index })).filter(({ record }) => matchesArrears(record, query));
+            const actions = index => `<button type="button" onclick="recordDlg(${index})">Edit</button> <button type="button" onclick="del(${index})">Delete</button>`;
+            const status = (record, index) => `<label><input type="checkbox" ${record.paid ? 'checked' : ''} onchange="togglePaid(${index},this.checked)"> ${record.paid ? 'Paid' : 'Outstanding'}</label>`;
+            const rows = records.map(({ record, index }) => `<tr><td>${esc(record.exchangeId)}</td><td>${esc(record.name)}</td><td class="${record.paid ? 'paid' : ''}">${esc(record.remarks)}</td><td>${status(record, index)}</td><td>${actions(index)}</td></tr>`).join('');
+            const cards = records.map(({ record, index }) => `<article class="arrears-record"><h3>${esc(record.name)}</h3><p class="record-id">${esc(record.exchangeId)}</p><p class="${record.paid ? 'paid' : ''}">${esc(record.remarks)}</p>${status(record, index)}<div class="record-actions">${actions(index)}</div></article>`).join('');
+            arrearsBody.innerHTML = `<div class="head"><div><h2>${esc(selected.name)}</h2><a class="source" href="${esc(selected.sourceUrl)}" target="_blank">${esc(selected.sourceLabel)}</a></div></div><div class="summary">Total: ${selected.records.length} | Paid: ${paid} | Outstanding: ${selected.records.length - paid}${filtering ? ` | Showing: ${records.length}` : ''}</div>${records.length ? `<div class="arrears-records">${cards}</div><div class="tablewrap"><table><thead><tr><th>Exchange ID</th><th>Name</th><th>Remarks</th><th>Arrears Paid</th><th>Actions</th></tr></thead><tbody>${rows}</tbody></table></div>` : '<div class="empty">No matching arrears records found.</div>'}`;
+        }
         function togglePaid(i, v) { batch().records[i].paid = v; save(); render() } function del(i) { if (confirm('Delete this record?')) { batch().records.splice(i, 1); save(); render() } } function recordDlg(i = '') { if (!batch()) return alert('Import CSV data first.'); editIdx.value = i; if (i !== '') { let r = batch().records[i]; eid.value = r.exchangeId; nm.value = r.name; rem.value = r.remarks } else { eid.value = nm.value = rem.value = '' } recordModal.classList.add('open') } function closeM() { recordModal.classList.remove('open') } function saveRecord() { let i = editIdx.value, r = { exchangeId: eid.value.trim(), name: nm.value.trim(), remarks: rem.value.trim(), paid: i === '' ? false : batch().records[+i].paid }; if (i === '') batch().records.push(r); else batch().records[+i] = r; save(); closeM(); render() }
         function ce(v) { v = String(v ?? ''); return /[",\r\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v } function exportCSV() { let h = ['Batch', 'Source Label', 'Source URL', 'Exchange ID', 'Name', 'Remarks', 'Arrears Paid'], a = [h.join(',')]; data.batches.forEach(b => b.records.forEach(r => a.push([b.name, b.sourceLabel, b.sourceUrl, r.exchangeId, r.name, r.remarks, r.paid ? 'Yes' : 'No'].map(ce).join(',')))); let x = document.createElement('a'); x.href = URL.createObjectURL(new Blob(['\ufeff' + a.join('\r\n')], { type: 'text/csv' })); x.download = 'arrears-tracking-current.csv'; x.click() }
         function parse(t) { let a = [], r = [], c = '', q = false; for (let i = 0; i < t.length; i++) { let x = t[i]; if (q) { if (x === '"' && t[i + 1] === '"') { c += '"'; i++ } else if (x === '"') q = false; else c += x } else if (x === '"') q = true; else if (x === ',') { r.push(c); c = '' } else if (x === '\n') { r.push(c.replace(/\r$/, '')); a.push(r); r = []; c = '' } else c += x } if (c || r.length) { r.push(c); a.push(r) } return a } function arrearsFromCSV(text) { let rows = parse(text.replace(/^\ufeff/, '')), h = rows.shift().map(x => x.trim().toLowerCase()), idx = n => h.indexOf(n), map = new Map; rows.forEach(r => { let bn = (r[idx('batch')] || '').trim(); if (!bn) return; if (!map.has(bn)) map.set(bn, { id: 'b' + map.size + Date.now(), name: bn, sourceLabel: r[idx('source label')] || 'Source list', sourceUrl: r[idx('source url')] || '#', records: [] }); if (r[idx('exchange id')] || r[idx('name')]) map.get(bn).records.push({ exchangeId: r[idx('exchange id')] || '', name: r[idx('name')] || '', remarks: r[idx('remarks')] || '', paid: /^(yes|true|paid|1)$/i.test(r[idx('arrears paid')] || '') }) }); let d = { activeId: null, batches: [...map.values()] }; d.activeId = d.batches[0]?.id || null; return d } function importCSV(e) { let f = e.target.files[0], fr = new FileReader; fr.onload = () => { try { data = arrearsFromCSV(fr.result); save(); render() } catch (x) { alert('Import failed: ' + x.message) } e.target.value = '' }; fr.readAsText(f) }
@@ -626,14 +691,20 @@
         function renderNFC() {
             if (!nfcData.batches.length) { overall.textContent = ''; nfcGrid.innerHTML = '<div class="empty" style="grid-column:1/-1"><h2>No NFC checklist loaded</h2><p>Import an NFC CSV file to begin.</p></div>'; return }
             let total = 0, done = 0;
-            nfcGrid.innerHTML = nfcData.batches.map((b, bi) => { let bt = 0, bd = 0; const groups = b.sections.map((sec, si) => `<div class="phase"><span>- ${esc(sec.name)}</span><div class="nfc-edit-controls"><button class="inline-edit" type="button" onclick="editNfcItem('section',${bi},${si})" aria-label="Edit section ${esc(sec.name)}">Edit</button><button class="inline-edit" type="button" onclick="openNfcTaskDlg(${bi},${si})">Add task</button></div></div>${sec.tasks.map((task, ti) => { total++; bt++; if (task.completed) { done++; bd++ } return `<div class="task-row"><label class="task ${task.completed ? 'done' : ''}"><input type="checkbox" ${task.completed ? 'checked' : ''} onchange="toggleNfc(${bi},${si},${ti},this.checked)"><span>${esc(task.name)}</span></label><button class="inline-edit nfc-edit-controls" type="button" onclick="editNfcItem('task',${bi},${si},${ti})" aria-label="Edit task ${esc(task.name)}">Edit</button></div>${task.name === 'Process Payment' ? '<div class="sub">(Mbr Creation/Key-In/KIV)</div>' : ''}` }).join('')}`).join(''); return `<article class="card nfc-batch-card ${nfcEditMode.has(bi) ? 'edit-mode' : ''}" ondblclick="toggleNfcEditMode(event,${bi})" tabindex="0" onkeydown="if(event.target===this&&(event.key==='Enter'||event.key===' ')){event.preventDefault();toggleNfcEditMode(event,${bi})}" title="Double-click to show add and edit controls"><div class="nfc-card-head"><h3>${esc(b.name)}</h3><div class="nfc-edit-controls"><button class="inline-edit" type="button" onclick="editNfcItem('batch',${bi})">Edit batch</button><button class="inline-edit" type="button" onclick="addNfcSection(${bi})">Add section</button></div></div><div class="period">${esc(b.period)}</div>${groups}<div class="progress">${bd} of ${bt} completed</div></article>` }).join('');
+            nfcGrid.innerHTML = nfcData.batches.map((b, bi) => { let bt = 0, bd = 0; const groups = b.sections.map((sec, si) => `<div class="nfc-section" data-section-search="${esc(sec.name.toLowerCase())}"><div class="phase"><span>- ${esc(sec.name)}</span><div class="nfc-edit-controls"><button class="inline-edit" type="button" onclick="editNfcItem('section',${bi},${si})" aria-label="Edit section ${esc(sec.name)}">Edit</button><button class="inline-edit" type="button" onclick="openNfcTaskDlg(${bi},${si})">Add task</button></div></div>${sec.tasks.map((task, ti) => { total++; bt++; if (task.completed) { done++; bd++ } return `<div class="task-row" data-task-search="${esc(task.name.toLowerCase())}" data-completed="${task.completed ? 'true' : 'false'}"><label class="task ${task.completed ? 'done' : ''}"><input type="checkbox" ${task.completed ? 'checked' : ''} onchange="toggleNfc(${bi},${si},${ti},this.checked)"><span>${esc(task.name)}</span></label><button class="inline-edit nfc-edit-controls" type="button" onclick="editNfcItem('task',${bi},${si},${ti})" aria-label="Edit task ${esc(task.name)}">Edit</button></div>${task.name === 'Process Payment' ? '<div class="sub">(Mbr Creation/Key-In/KIV)</div>' : ''}` }).join('')}</div>`).join(''); return `<article class="card nfc-batch-card ${nfcEditMode.has(bi) ? 'edit-mode' : ''}" data-batch-search="${esc([b.name, b.period].join(' ').toLowerCase())}" ondblclick="toggleNfcEditMode(event,${bi})" tabindex="0" onkeydown="if(event.target===this&&(event.key==='Enter'||event.key===' ')){event.preventDefault();toggleNfcEditMode(event,${bi})}" title="Double-click to show add and edit controls"><div class="nfc-card-head"><h3>${esc(b.name)}</h3><div class="nfc-edit-controls"><button class="inline-edit" type="button" onclick="editNfcItem('batch',${bi})">Edit batch</button><button class="inline-edit" type="button" onclick="addNfcSection(${bi})">Add section</button></div></div><div class="period">${esc(b.period)}</div>${groups}<div class="progress">${bd} of ${bt} completed</div></article>` }).join('');
             overall.textContent = `Overall: ${done} of ${total} completed`;
         }
+        arrearsSearch.addEventListener('input', searchArrears);
+        document.querySelectorAll('[data-arrears-filter]').forEach(button => button.addEventListener('click', () => {
+            arrearsStatus = button.dataset.arrearsFilter;
+            document.querySelectorAll('[data-arrears-filter]').forEach(item => { const active = item === button; item.classList.toggle('active', active); item.setAttribute('aria-pressed', String(active)); });
+            searchArrears();
+        }));
         stamp.textContent = new Intl.DateTimeFormat('en-SG', { dateStyle: 'full', timeStyle: 'short' }).format(new Date); render(); show(localStorage.getItem(TAB_KEY));
         const repoSyncs = [syncRepoFile({
             url: '../data/arrears.csv', key: KEY, apply: text => {
                 const next = arrearsFromCSV(text); if (!next.batches.length) return false;
-                data = next; localStorage.setItem(KEY, JSON.stringify(data)); render();
+                data = next; localStorage.setItem(KEY, JSON.stringify(data)); render(Boolean(arrearsSearch.value.trim() || arrearsStatus !== 'all'));
             }
         }), syncRepoFile({
             url: '../data/nfc.csv', key: NKEY, apply: text => {
